@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Message from 'primevue/message'
+import AppIcon from '@/components/AppIcon.vue'
 import ProfitChart, { type ProfitLine } from '@/components/ProfitChart.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import { profitClass } from '@/components/profitClass'
@@ -11,14 +12,21 @@ import { dateTimeFormat, formatPercent, numberFormat } from '@/domain/intl'
 import {
   breakdown,
   cumulativeSeries,
+  defaultSortDirection,
   inPeriod,
+  MIN_BETS,
   oddsBands,
   scope,
+  SEGMENT_SORTS,
   SMALL_SAMPLE,
+  sortSegments,
   summary,
+  withMinBets,
   type Bet,
   type Dimension,
   type Scope,
+  type SegmentSort,
+  type SortDirection,
   type Summary,
 } from '@/domain/metrics'
 import { formatDecimal, formatMoney, type MoneyDisplay } from '@/domain/money'
@@ -152,9 +160,53 @@ const DIMENSIONS = [
 type TableDimension = (typeof DIMENSIONS)[number]
 const dimension = ref<TableDimension>('betType')
 
-const rows = computed(() =>
+const allRows = computed(() =>
   breakdown(scoped.value, dimension.value, { oddsBands: [...settings.oddsBands] }),
 )
+
+/** Sort and minimum bets: kept while switching tabs, not saved. Default: most bets first. */
+const sortBy = ref<SegmentSort>('n')
+const sortDirection = ref<SortDirection>('desc')
+const minBets = ref<`${(typeof MIN_BETS)[number]}`>('1')
+const minBetsOptions = computed(() =>
+  MIN_BETS.map((n) => ({
+    value: `${n}` as const,
+    label: n === 1 ? t('dashboard.minBetsAll') : t('dashboard.minBetsOption', { n }),
+  })),
+)
+
+/** A new column starts in its own direction; the active one flips. */
+function sortOn(by: SegmentSort) {
+  if (sortBy.value === by) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortBy.value = by
+    sortDirection.value = defaultSortDirection(by)
+  }
+}
+
+const shownRows = computed(() => withMinBets(allRows.value, Number(minBets.value)))
+const hiddenRows = computed(() => allRows.value.length - shownRows.value.length)
+const rows = computed(() =>
+  sortSegments(shownRows.value, sortBy.value, sortDirection.value, {
+    label: (row) => segmentLabel(row.key),
+    locale: intlLocale.value,
+  }),
+)
+
+/** Table columns: the sort each header sets, its label key and its cell padding. */
+const COLUMNS: { by: SegmentSort; label: string; class: string }[] = [
+  { by: 'segment', label: 'segment', class: 'pr-3 text-left' },
+  { by: 'n', label: 'bets', class: 'px-3 text-right' },
+  { by: 'hitRate', label: 'hitRate', class: 'px-3 text-right' },
+  { by: 'averageOdd', label: 'averageOdd', class: 'px-3 text-right' },
+  { by: 'yield', label: 'yield', class: 'px-3 text-left' },
+  { by: 'profit', label: 'profit', class: 'pl-3 text-right' },
+]
+const columnLabel = (by: SegmentSort) =>
+  t(`dashboard.column.${COLUMNS.find((c) => c.by === by)!.label}`)
+const ariaSort = (by: SegmentSort) =>
+  sortBy.value === by ? (sortDirection.value === 'asc' ? 'ascending' : 'descending') : undefined
 
 /** Segment keys from `breakdown` as shown: translated where the app translates them. */
 function segmentLabel(key: string): string {
@@ -420,76 +472,149 @@ function yieldBar(value: number | null) {
         <p v-if="betScope === 'multiples'" class="m-0 mt-3 text-sm text-eb-muted">
           {{ t('dashboard.singlesOnly') }}
         </p>
-        <p v-else-if="!rows.length" class="m-0 mt-3 text-sm text-eb-muted">
+        <p v-else-if="!allRows.length" class="m-0 mt-3 text-sm text-eb-muted">
           {{ t('dashboard.noSegments') }}
         </p>
-        <div v-else class="-mx-4 mt-2 overflow-x-auto px-4" role="tabpanel">
-          <table class="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
-              <tr class="text-left text-xs text-eb-muted">
-                <th class="py-2 pr-3 font-semibold">{{ t('dashboard.column.segment') }}</th>
-                <th class="px-3 py-2 text-right font-semibold">{{ t('dashboard.column.bets') }}</th>
-                <th class="px-3 py-2 text-right font-semibold">
-                  {{ t('dashboard.column.hitRate') }}
-                </th>
-                <th class="px-3 py-2 text-right font-semibold">
-                  {{ t('dashboard.column.averageOdd') }}
-                </th>
-                <th class="px-3 py-2 font-semibold">{{ t('dashboard.column.yield') }}</th>
-                <th class="py-2 pl-3 text-right font-semibold">
-                  {{ t('dashboard.column.profit') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in rows"
-                :key="row.key"
-                class="border-t border-eb-border"
-                :class="row.smallSample && 'text-eb-muted'"
-                data-segment
+        <template v-else>
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center" data-segment-tools>
+            <!-- Phone: the columns don't fit, so the sort is picked here. -->
+            <div class="flex gap-2 sm:hidden">
+              <label
+                class="relative flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-eb-border bg-eb-surface-2 pl-3 text-sm font-semibold text-eb-muted"
               >
-                <td class="py-2.5 pr-3 whitespace-nowrap">
-                  <span class="font-semibold">{{ segmentLabel(row.key) }}</span>
-                  <span
-                    v-if="row.smallSample"
-                    class="ml-2 rounded-full bg-eb-surface-2 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-eb-muted"
-                  >
-                    {{ t('dashboard.smallSample') }}
-                  </span>
-                </td>
-                <td class="px-3 py-2.5 text-right">{{ row.n }}</td>
-                <td class="px-3 py-2.5 text-right">{{ percent(row.hitRate) }}</td>
-                <td class="px-3 py-2.5 text-right">{{ odd(row.averageOdd) }}</td>
-                <td class="px-3 py-2.5">
-                  <div class="flex items-center gap-2">
-                    <div class="relative h-2 w-24 shrink-0 rounded-full bg-eb-surface-2">
-                      <span class="absolute inset-y-[-2px] left-1/2 w-px bg-eb-border" />
-                      <span
-                        v-if="yieldBar(row.yield)"
-                        class="absolute inset-y-0 rounded-full"
-                        :class="[yieldBar(row.yield)!.class, row.smallSample && 'opacity-60']"
-                        :style="yieldBar(row.yield)!.style"
-                      />
-                    </div>
-                    <span
-                      class="w-16 text-right font-semibold"
-                      :class="row.smallSample ? '' : signedClass(row.yield)"
-                    >
-                      {{ percent(row.yield, true) }}
-                    </span>
-                  </div>
-                </td>
-                <td
-                  class="py-2.5 pl-3 text-right font-semibold"
-                  :class="row.smallSample ? '' : profitClass(row.profit)"
+                <span class="shrink-0">{{ t('dashboard.sortBy') }}</span>
+                <select
+                  class="min-h-11 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent pr-9 text-[15px] font-semibold text-eb-text outline-none"
+                  :value="sortBy"
+                  data-sort-select
+                  @change="sortOn(($event.target as HTMLSelectElement).value as SegmentSort)"
                 >
-                  {{ money(row.profit) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                  <option v-for="by in SEGMENT_SORTS" :key="by" :value="by">
+                    {{ columnLabel(by) }}
+                  </option>
+                </select>
+                <AppIcon
+                  name="chevron-down"
+                  class="pointer-events-none absolute right-3 size-4 text-eb-muted"
+                />
+              </label>
+              <button
+                type="button"
+                class="flex size-11 shrink-0 items-center justify-center rounded-xl border border-eb-border bg-eb-surface-2 text-eb-text"
+                :aria-label="t(`dashboard.sortDirection.${sortDirection}`)"
+                :title="t(`dashboard.sortDirection.${sortDirection}`)"
+                data-sort-direction
+                @click="sortOn(sortBy)"
+              >
+                <AppIcon
+                  :name="sortDirection === 'asc' ? 'arrow-up' : 'arrow-down'"
+                  class="size-5"
+                />
+              </button>
+            </div>
+            <div class="flex flex-col gap-1 sm:ml-auto sm:flex-row sm:items-center sm:gap-3">
+              <span class="shrink-0 text-xs font-semibold text-eb-muted sm:text-sm">
+                {{ t('dashboard.minBets') }}
+              </span>
+              <SegmentedControl
+                v-model="minBets"
+                class="sm:w-64"
+                :options="minBetsOptions"
+                :label="t('dashboard.minBets')"
+              />
+            </div>
+          </div>
+
+          <div v-if="rows.length" class="-mx-4 mt-2 overflow-x-auto px-4" role="tabpanel">
+            <table class="w-full min-w-[640px] border-collapse text-sm">
+              <thead>
+                <tr class="text-xs text-eb-muted">
+                  <th
+                    v-for="col in COLUMNS"
+                    :key="col.by"
+                    class="py-0 font-semibold"
+                    :class="col.class"
+                    :aria-sort="ariaSort(col.by)"
+                  >
+                    <button
+                      type="button"
+                      class="group inline-flex min-h-11 items-center gap-1 font-semibold hover:text-eb-text"
+                      :class="[
+                        col.class.includes('text-right') && 'flex-row-reverse',
+                        sortBy === col.by && 'text-eb-text',
+                      ]"
+                      :data-sort="col.by"
+                      @click="sortOn(col.by)"
+                    >
+                      {{ columnLabel(col.by) }}
+                      <AppIcon
+                        :name="
+                          sortBy === col.by && sortDirection === 'asc' ? 'arrow-up' : 'arrow-down'
+                        "
+                        class="size-3.5 shrink-0"
+                        :class="
+                          sortBy === col.by
+                            ? 'text-eb-accent-text'
+                            : 'opacity-0 group-hover:opacity-50 group-focus-visible:opacity-50'
+                        "
+                      />
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="row in rows"
+                  :key="row.key"
+                  class="border-t border-eb-border"
+                  :class="row.smallSample && 'text-eb-muted'"
+                  data-segment
+                >
+                  <td class="py-2.5 pr-3 whitespace-nowrap">
+                    <span class="font-semibold">{{ segmentLabel(row.key) }}</span>
+                    <span
+                      v-if="row.smallSample"
+                      class="ml-2 rounded-full bg-eb-surface-2 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-eb-muted"
+                    >
+                      {{ t('dashboard.smallSample') }}
+                    </span>
+                  </td>
+                  <td class="px-3 py-2.5 text-right">{{ row.n }}</td>
+                  <td class="px-3 py-2.5 text-right">{{ percent(row.hitRate) }}</td>
+                  <td class="px-3 py-2.5 text-right">{{ odd(row.averageOdd) }}</td>
+                  <td class="px-3 py-2.5">
+                    <div class="flex items-center gap-2">
+                      <div class="relative h-2 w-24 shrink-0 rounded-full bg-eb-surface-2">
+                        <span class="absolute inset-y-[-2px] left-1/2 w-px bg-eb-border" />
+                        <span
+                          v-if="yieldBar(row.yield)"
+                          class="absolute inset-y-0 rounded-full"
+                          :class="[yieldBar(row.yield)!.class, row.smallSample && 'opacity-60']"
+                          :style="yieldBar(row.yield)!.style"
+                        />
+                      </div>
+                      <span
+                        class="w-16 text-right font-semibold"
+                        :class="row.smallSample ? '' : signedClass(row.yield)"
+                      >
+                        {{ percent(row.yield, true) }}
+                      </span>
+                    </div>
+                  </td>
+                  <td
+                    class="py-2.5 pl-3 text-right font-semibold"
+                    :class="row.smallSample ? '' : profitClass(row.profit)"
+                  >
+                    {{ money(row.profit) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-if="hiddenRows" class="m-0 mt-2 text-sm text-eb-muted" data-hidden-segments>
+            {{ t('dashboard.hiddenSegments', { n: hiddenRows, min: minBets }, hiddenRows) }}
+          </p>
+        </template>
       </section>
     </template>
   </div>

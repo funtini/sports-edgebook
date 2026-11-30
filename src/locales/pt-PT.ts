@@ -396,6 +396,16 @@ const ptPT = {
       yield: 'Yield',
       profit: 'Lucro',
     },
+    sortBy: 'Ordenar por',
+    sortDirection: {
+      asc: 'Crescente',
+      desc: 'Decrescente',
+    },
+    minBets: 'Mínimo de apostas',
+    minBetsAll: 'Todas',
+    minBetsOption: '{n}+',
+    hiddenSegments:
+      '{n} segmento com menos de {min} apostas escondido. | {n} segmentos com menos de {min} apostas escondidos.',
     singlesOnly: 'Os segmentos contam só prognósticos simples: escolhe Punter ou Todos.',
     noSegments: 'Nenhuma aposta do período tem este dado.',
     empty: 'Sem apostas liquidadas neste período.',

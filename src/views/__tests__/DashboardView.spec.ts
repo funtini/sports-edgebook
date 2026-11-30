@@ -207,6 +207,48 @@ describe('DashboardView', () => {
     expect(bands.some((text) => text.startsWith('1,50–1,79'))).toBe(true)
   })
 
+  it('sorts segments by a column header, flipping on a second click', async () => {
+    setup()
+    const wrapper = await render()
+    const labels = () => wrapper.findAll('[data-segment]').map((r) => r.find('td').text())
+    const header = (by: string) => wrapper.get(`[data-sort="${by}"]`)
+
+    // Default: most bets first.
+    expect(header('n').element.closest('th')!.getAttribute('aria-sort')).toBe('descending')
+    expect(labels()[0]).toContain('Golos - Total')
+
+    await header('yield').trigger('click')
+    expect(header('yield').element.closest('th')!.getAttribute('aria-sort')).toBe('descending')
+    expect(header('n').element.closest('th')!.hasAttribute('aria-sort')).toBe(false)
+    expect(labels()[0]).toContain('Golos - Total')
+
+    await header('yield').trigger('click')
+    expect(header('yield').element.closest('th')!.getAttribute('aria-sort')).toBe('ascending')
+    expect(labels()[0]).toContain('Resultado HT - 1X2')
+
+    // The phone selector sets the same sort; its button flips it.
+    await wrapper.get('[data-sort-select]').setValue('segment')
+    expect(labels()[0]).toContain('Golos - Total')
+    await wrapper.get('[data-sort-direction]').trigger('click')
+    expect(labels()[0]).toContain('Resultado HT - 1X2')
+    expect(wrapper.get('[data-sort-direction]').attributes('aria-label')).toBe('Decrescente')
+  })
+
+  it('hides segments under the minimum bets and says how many', async () => {
+    setup()
+    const wrapper = await render()
+    expect(wrapper.find('[data-hidden-segments]').exists()).toBe(false)
+
+    await button(wrapper, '5+').trigger('click')
+    expect(wrapper.findAll('[data-segment]')).toHaveLength(0)
+    expect(wrapper.get('[data-hidden-segments]').text()).toBe(
+      '2 segmentos com menos de 5 apostas escondidos.',
+    )
+
+    await button(wrapper, 'Todas').trigger('click')
+    expect(wrapper.findAll('[data-segment]')).toHaveLength(2)
+  })
+
   it('switches scope and money display without saving the setting', async () => {
     const queries = setup()
     const wrapper = await render()
