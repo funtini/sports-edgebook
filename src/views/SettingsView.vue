@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import Message from 'primevue/message'
+import AppIcon from '@/components/AppIcon.vue'
 import ConfidenceBadge from '@/components/ConfidenceBadge.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import { useLocale } from '@/composables/useLocale'
@@ -319,6 +320,18 @@ async function save() {
           />
           <p class="m-0 text-sm text-eb-muted">{{ t('settings.appearance.help') }}</p>
         </section>
+
+        <RouterLink
+          :to="{ name: 'data' }"
+          class="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-eb-border bg-eb-surface p-4 text-eb-text no-underline hover:border-eb-accent sm:p-5"
+          data-slot="data-link"
+        >
+          <span class="min-w-0">
+            <span class="block text-[17px] font-bold">{{ t('settings.data.title') }}</span>
+            <span class="mt-1 block text-sm text-eb-muted">{{ t('settings.data.help') }}</span>
+          </span>
+          <AppIcon name="chevron-right" class="size-5 shrink-0 text-eb-muted" />
+        </RouterLink>
 
         <section class="rounded-2xl border border-eb-border bg-eb-surface p-4 sm:p-5">
           <h2 class="m-0 text-[17px] font-bold">{{ t('settings.levels.title') }}</h2>

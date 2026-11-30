@@ -15,6 +15,16 @@ export type Responder = (query: Query) => Response | Promise<Response>
 export function fakeSupabase(respond: Responder) {
   const queries: Query[] = []
   const client = {
+    /** A database function call, recorded as table `rpc:<name>` with one `rpc` op (its args). */
+    rpc(name: string, args: unknown) {
+      const query: Query = { table: `rpc:${name}`, ops: [['rpc', [args]]] }
+      queries.push(query)
+      return Promise.resolve(respond(query)).then((response) => ({
+        data: null,
+        error: null,
+        ...response,
+      }))
+    },
     from(table: string) {
       const query: Query = { table, ops: [] }
       queries.push(query)

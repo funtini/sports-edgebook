@@ -19,7 +19,7 @@ export const useReferenceStore = defineStore('reference', () => {
     teams.value = unwrap<TeamRow[]>(t)
   }
 
-  /** Existing league with this name (any case), or a new one. */
+  /** Existing league with this name or alias (any case), or a new one. */
   async function ensureLeague(name: string): Promise<LeagueRow> {
     const clean = cleanName(name)
     const db = requireSupabase()
@@ -27,6 +27,14 @@ export const useReferenceStore = defineStore('reference', () => {
       await db.from('leagues').select('*').ilike('name', escapeLike(clean)).limit(1),
     )
     if (found[0]) return found[0]
+    const byAlias = unwrap<{ league: LeagueRow | null }[]>(
+      await db
+        .from('league_aliases')
+        .select('league:leagues(*)')
+        .ilike('alias', escapeLike(clean))
+        .limit(1),
+    )
+    if (byAlias[0]?.league) return byAlias[0].league
     const created = unwrap<LeagueRow>(
       await db.from('leagues').insert({ name: clean }).select().single(),
     )
@@ -34,7 +42,7 @@ export const useReferenceStore = defineStore('reference', () => {
     return created
   }
 
-  /** Existing team with this name (any case, any league), or a new one in `leagueId`. */
+  /** Existing team with this name or alias (any case, any league), or a new one in `leagueId`. */
   async function ensureTeam(name: string, leagueId: string | null): Promise<TeamRow> {
     const clean = cleanName(name)
     const db = requireSupabase()
@@ -42,6 +50,14 @@ export const useReferenceStore = defineStore('reference', () => {
       await db.from('teams').select('*').ilike('name', escapeLike(clean)).limit(1),
     )
     if (found[0]) return found[0]
+    const byAlias = unwrap<{ team: TeamRow | null }[]>(
+      await db
+        .from('team_aliases')
+        .select('team:teams(*)')
+        .ilike('alias', escapeLike(clean))
+        .limit(1),
+    )
+    if (byAlias[0]?.team) return byAlias[0].team
     const created = unwrap<TeamRow>(
       await db.from('teams').insert({ name: clean, league_id: leagueId }).select().single(),
     )

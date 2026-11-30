@@ -42,6 +42,13 @@ export interface TeamAliasRow {
   alias: string
 }
 
+export interface LeagueAliasRow {
+  id: string
+  user_id: string
+  league_id: string
+  alias: string
+}
+
 export interface EventRow {
   id: string
   user_id: string
@@ -143,6 +150,7 @@ type Insert<Row, Defaulted extends keyof Row = never> = Omit<Row, Generated | De
 export type LeagueInsert = Insert<LeagueRow, 'country' | 'source' | 'external_id'>
 export type TeamInsert = Insert<TeamRow, 'league_id' | 'source' | 'external_id'>
 export type TeamAliasInsert = Insert<TeamAliasRow>
+export type LeagueAliasInsert = Insert<LeagueAliasRow>
 export type EventInsert = Insert<
   EventRow,
   'league_id' | 'home_score' | 'away_score' | 'source' | 'external_id'

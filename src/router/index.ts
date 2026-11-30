@@ -33,6 +33,11 @@ const router = createRouter({
     { path: '/dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue') },
     { path: '/definicoes', name: 'settings', component: () => import('@/views/SettingsView.vue') },
     {
+      path: '/definicoes/dados',
+      name: 'data',
+      component: () => import('@/views/DataView.vue'),
+    },
+    {
       path: '/login',
       name: 'login',
       component: () => import('@/views/LoginView.vue'),

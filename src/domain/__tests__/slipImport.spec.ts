@@ -416,6 +416,28 @@ describe('buildImportPlan', () => {
     ])
   })
 
+  it('links a league by a saved alternative name instead of creating it', () => {
+    const read: SlipRead = {
+      kind: 'single',
+      bookmaker: null,
+      stake: 10,
+      totalOdd: null,
+      status: 'pending',
+      legs: [leg({ homeTeam: 'Ajax', awayTeam: 'PSV', league: ' uefa champions league ' })],
+    }
+    const plan = buildImportPlan(
+      read,
+      slip,
+      [{ confidence: 2 }],
+      context({
+        leagues: [{ id: 'l-ucl', name: 'Liga dos Campeões' }],
+        leagueAliases: [{ league_id: 'l-ucl', alias: 'UEFA Champions League' }],
+      }),
+    )
+    expect(plan.rows.leagues).toEqual([])
+    expect(plan.rows.events[0]!.league).toEqual({ id: 'l-ucl' })
+  })
+
   it('builds the multiple, reusing an existing prediction as a leg', () => {
     const read: SlipRead = {
       kind: 'multiple',

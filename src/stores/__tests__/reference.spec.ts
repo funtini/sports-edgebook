@@ -36,8 +36,26 @@ describe('reference store', () => {
     const store = useReferenceStore()
 
     expect(await store.ensureTeam('Benfica', 'l1')).toBe(created)
-    expect(argsOf(queries[1]!, 'insert')).toEqual([{ name: 'Benfica', league_id: 'l1' }])
+    expect(queries.map((q) => q.table)).toEqual(['teams', 'team_aliases', 'teams'])
+    expect(argsOf(queries[2]!, 'insert')).toEqual([{ name: 'Benfica', league_id: 'l1' }])
     expect(store.teams).toEqual([created])
+  })
+
+  it('returns the team a saved alias names instead of creating one', async () => {
+    const sporting = { id: 't1', name: 'Sporting' }
+    const queries = setup((q) => ({ data: q.table === 'team_aliases' ? [{ team: sporting }] : [] }))
+
+    expect(await useReferenceStore().ensureTeam('sporting cp', null)).toBe(sporting)
+    expect(argsOf(queries[1]!, 'ilike')).toEqual(['alias', 'sporting cp'])
+    expect(queries.some((q) => has(q, 'insert'))).toBe(false)
+  })
+
+  it('returns the league a saved alias names instead of creating one', async () => {
+    const ucl = { id: 'l1', name: 'Liga dos Campeões' }
+    const queries = setup((q) => ({ data: q.table === 'league_aliases' ? [{ league: ucl }] : [] }))
+
+    expect(await useReferenceStore().ensureLeague('UEFA Champions League')).toBe(ucl)
+    expect(queries.map((q) => q.table)).toEqual(['leagues', 'league_aliases'])
   })
 
   it('escapes wildcards when matching names', async () => {

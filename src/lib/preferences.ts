@@ -24,6 +24,8 @@ export const THEME_COLORS: Record<Theme, string> = { light: '#ffffff', dark: '#1
 
 export const LOCALE_STORAGE_KEY = 'edgebook.locale'
 export const THEME_STORAGE_KEY = 'edgebook.theme'
+/** Suggested duplicates the owner said are not the same (Definições › Dados), as pair keys. */
+export const DISMISSED_DUPLICATES_KEY = 'edgebook.dismissedDuplicates'
 
 /** `localStorage` can throw (private mode, blocked storage); a failed read is "no choice yet". */
 export function readStored(key: string): string | null {

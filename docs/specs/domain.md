@@ -151,10 +151,26 @@ From the game card (see [ui.md](ui.md#edit-an-event)) the owner can correct an e
 - **Same game**: before saving, the owner's events on the corrected game's local day are checked for one with the same two teams, home and away in either order (`findSameGame`). If one exists the edit is not saved and "Juntar eventos" is offered: this event's predictions move to the existing one, which keeps its own date, league and teams and takes this event's score only when it has none (`mergedScore`), and this event is deleted. Predictions move first, so a failure part-way never loses one. Two identical predictions are not joined; both stay.
 - **Unused teams**: after a save or a merge, each team the event no longer uses is deleted (with its aliases) when no other event uses it, so a misread name stops being suggested. A failure here is ignored.
 
+## Teams and leagues
+
+Slips and manual logging can create the same team or league twice under different names ("Sporting" and "Sporting Clube Portugal", "Liga dos Campeões UEFA" and "UEFA Champions League"), which splits it in two on the dashboard. **Equipas e ligas** (Definições › `/definicoes/dados`, see [ui.md](ui.md#equipas-e-ligas)) fixes and prevents that. Code: `src/domain/duplicates.ts`, `src/stores/data.ts`, migration `20261130000000_merge_teams_leagues.sql`.
+
+- **Aliases**: a team (`team_aliases`) or league (`league_aliases`) can have any number of alternative names, unique per owner. The owner adds or removes them by hand; an alias cannot be the entity's own name or alias, another one's name (merge instead) or another one's alias (`aliasProblem`), all ignoring case and extra spaces.
+- **Matching uses aliases**: Registo and Editar evento (`ensureTeam` / `ensureLeague`) reuse the team or league whose name, then alias, equals the typed name ignoring case; the slip import links a league by name, then alias, and a team as in [slip-import.md](slip-import.md#matching-events-and-teams); event search already matches team aliases.
+- **Possible duplicates** (`findDuplicates`), compared over each one's name and aliases:
+  - Teams: the slip import's team rule (`teamNamesMatch`: equal after normalising, whole words inside the other, abbreviation).
+  - Leagues: the same words in any order after dropping accents, case and small words (`de`, `dos`, `the`…) and mapping words across languages (`liga` / `ligue` → league, `campeões` → champions, `taça` / `copa` → cup…); or every word of one, at least two, inside the other, unless the other adds a number ("Premier League 2").
+  - The suggested one to keep has more events (the shorter name on a tie). Busiest pairs first. "Não são a mesma" hides a pair on that device (`localStorage`).
+- **Merge** is one Postgres function call, in one transaction, running as the owner (RLS applies):
+  - `merge_teams(source_id, target_id, time_zone)`: the source's events (home or away) move to the target. Events that become the same game (the same two teams, either order, on the same day in the browser's time zone) are joined as in [Editing an event](#editing-an-event): the kept one is the one with a score, else the oldest; the predictions move to it, it takes the other's score and league when it has none, and the other is deleted. Two identical predictions are not joined. Refused when the two teams have a game against each other.
+  - `merge_leagues(source_id, target_id)`: the source's events and teams move to the target, which takes its country when it has none.
+  - Both: the source's aliases move to the target, the source's name becomes one more alias (unless it equals the target's name or is already an alias), and the source is deleted. Not undoable.
+  - Returns `{ events, joined }` for the toast ("«Sporting Clube Portugal» juntou-se a «Sporting» · 12 eventos mudaram").
+
 ## Data model
 
-See `supabase/migrations/`; row types in `src/types/db.ts`, input validation in `src/domain/schemas.ts`. Tables: `leagues`, `teams`, `team_aliases`, `events`, `markets` (legacy, see below), `predictions`, `multiples` (`origin` `manual` / `generated` / `mixed`), `multiple_legs` (`origin` `manual` / `generated`, `odd_at_selection`), `user_settings`. There are no SQL views for metrics: the dashboard computes them in TypeScript from the rows it loads (see [metrics.md](metrics.md#engine)).
+See `supabase/migrations/`; row types in `src/types/db.ts`, input validation in `src/domain/schemas.ts`. Tables: `leagues`, `teams`, `team_aliases`, `league_aliases`, `events`, `markets` (legacy, see below), `predictions`, `multiples` (`origin` `manual` / `generated` / `mixed`), `multiple_legs` (`origin` `manual` / `generated`, `odd_at_selection`), `user_settings`. There are no SQL views for metrics: the dashboard computes them in TypeScript from the rows it loads (see [metrics.md](metrics.md#engine)).
 
-A new user's first settings load creates their `user_settings` row with defaults. Leagues and teams typed by hand reuse an existing row when the name matches ignoring case and extra spaces.
+A new user's first settings load creates their `user_settings` row with defaults. Leagues and teams typed by hand reuse an existing row when the name, or one of its aliases, matches ignoring case and extra spaces.
 
 `markets` and `predictions.market_id` held the free-text markets (category + name) used before the [market catalogue](#markets). Migration `20261030000000_market_catalogue` converted every existing prediction to the catalogue (a pick it could not read with certainty became type Outro, with the old category, name and selection as its text); new predictions leave `market_id` empty and nothing reads `markets` any more. Both are dropped in a later migration once the conversion is checked.

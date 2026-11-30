@@ -3,6 +3,7 @@ import { addDays, startOfDay } from '@/domain/days'
 import {
   UNDATED_WINDOW,
   type ContextAlias,
+  type ContextLeagueAlias,
   type ContextPrediction,
   type ImportContext,
   type ImportRows,
@@ -119,7 +120,7 @@ export const useSlipImportStore = defineStore('slipImport', () => {
     const db = requireSupabase()
     const settings = useSettingsStore()
     const { from, to } = contextWindow(slip, now)
-    const [, events, teams, leagues, aliases] = await Promise.all([
+    const [, events, teams, leagues, aliases, leagueAliases] = await Promise.all([
       settings.ensureLoaded(),
       allPages<EventWithTeams>((start, end) =>
         db
@@ -135,12 +136,16 @@ export const useSlipImportStore = defineStore('slipImport', () => {
       allPages<ContextAlias>((start, end) =>
         db.from('team_aliases').select('team_id, alias').range(start, end),
       ),
+      allPages<ContextLeagueAlias>((start, end) =>
+        db.from('league_aliases').select('league_id, alias').range(start, end),
+      ),
     ])
     return {
       events,
       teams,
       leagues,
       aliases,
+      leagueAliases,
       predictions: await predictionsOf(events.map((event) => event.id)),
       anchors: settings.confidenceAnchors,
       now,
