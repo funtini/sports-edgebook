@@ -7,6 +7,9 @@ import {
   hitRate,
   inPeriod,
   maxDrawdown,
+  defaultSortDirection,
+  sortSegments,
+  withMinBets,
   oddsBandOf,
   oddsBands,
   scope,
@@ -622,5 +625,75 @@ describe('breakdown', () => {
         smallSample: true,
       },
     ])
+  })
+})
+
+describe('sortSegments', () => {
+  const row = (key: string, n: number, hitRate: number | null, yieldValue: number | null) =>
+    ({
+      key,
+      n,
+      hitRate,
+      expectedHitRate: null,
+      averageOdd: hitRate == null ? null : 2,
+      yield: yieldValue,
+      profit: (yieldValue ?? 0) * n,
+      smallSample: n < 30,
+    }) satisfies BreakdownRow
+  const rows = [
+    row('Liga', 40, 0.5, 0.05),
+    row('Premier', 12, 0.75, 0.3),
+    row('Serie A', 3, 1, 0.8),
+    row('Ligue 1', 2, null, null),
+    row('La Liga', 12, 0.6, 0.3),
+  ]
+  const keys = (r: BreakdownRow[]) => r.map((x) => x.key)
+
+  it('sorts numbers either way, empty values always last', () => {
+    expect(keys(sortSegments(rows, 'yield', 'desc'))).toEqual([
+      'Serie A',
+      'La Liga', // ties with Premier on yield and n: by label
+      'Premier',
+      'Liga',
+      'Ligue 1',
+    ])
+    expect(keys(sortSegments(rows, 'yield', 'asc'))).toEqual([
+      'Liga',
+      'La Liga',
+      'Premier',
+      'Serie A',
+      'Ligue 1',
+    ])
+    expect(keys(sortSegments(rows, 'hitRate', 'asc'))[4]).toBe('Ligue 1')
+    expect(keys(sortSegments(rows, 'n', 'desc'))).toEqual([
+      'Liga',
+      'La Liga',
+      'Premier',
+      'Serie A',
+      'Ligue 1',
+    ])
+  })
+
+  it('sorts labels with numbers in order, through the label given', () => {
+    const bands = [row('5', 1, 0.5, 0), row('1.5', 1, 0.5, 0), row('10', 1, 0.5, 0)]
+    const label = (r: BreakdownRow) => `${r.key.replace('.', ',')}+`
+    expect(keys(sortSegments(bands, 'segment', 'asc', { label }))).toEqual(['1.5', '5', '10'])
+    expect(keys(sortSegments(bands, 'segment', 'desc', { label }))).toEqual(['10', '5', '1.5'])
+  })
+
+  it('leaves the rows given untouched', () => {
+    const copy = [...rows]
+    sortSegments(rows, 'profit', 'asc')
+    expect(rows).toEqual(copy)
+  })
+
+  it('starts labels A to Z and numbers largest first', () => {
+    expect(defaultSortDirection('segment')).toBe('asc')
+    expect(defaultSortDirection('yield')).toBe('desc')
+  })
+
+  it('keeps segments with at least the minimum bets', () => {
+    expect(keys(withMinBets(rows, 1))).toEqual(keys(rows))
+    expect(keys(withMinBets(rows, 12))).toEqual(['Liga', 'Premier', 'La Liga'])
   })
 })

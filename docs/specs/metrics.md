@@ -41,6 +41,8 @@ Mapping: `betFromPrediction` and `betFromMultiple` in `src/domain/bets.ts`. A mu
 | `maxDrawdown(series)`                       | largest drop from a peak of that series, starting from 0                                                                      |
 | `streaks(bets)`                             | longest winning and losing runs                                                                                               |
 | `breakdown(bets, dimension, { oddsBands })` | one row per segment: n, hit rate, expected hit rate, average odd, yield, P/L, small sample; by n, largest first               |
+| `sortSegments(rows, by, direction)`         | breakdown rows by label or a number column; empty values last, ties by n then label                                           |
+| `withMinBets(rows, min)`                    | rows with at least `min` settled bets                                                                                         |
 
 ## Units or euros
 

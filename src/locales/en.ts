@@ -393,6 +393,16 @@ const en: Messages = {
       yield: 'Yield',
       profit: 'Profit',
     },
+    sortBy: 'Sort by',
+    sortDirection: {
+      asc: 'Ascending',
+      desc: 'Descending',
+    },
+    minBets: 'Minimum bets',
+    minBetsAll: 'All',
+    minBetsOption: '{n}+',
+    hiddenSegments:
+      '{n} segment with fewer than {min} bets hidden. | {n} segments with fewer than {min} bets hidden.',
     singlesOnly: 'Segments count single predictions only: pick Punter or All.',
     noSegments: 'No bet in this period has this field.',
     empty: 'No settled bets in this period.',

@@ -319,3 +319,46 @@ export function breakdown(
     })
     .sort((a, b) => b.n - a.n || a.key.localeCompare(b.key))
 }
+
+/** Columns the segment table sorts by: the label, or a `BreakdownRow` number. */
+export const SEGMENT_SORTS = ['segment', 'n', 'hitRate', 'averageOdd', 'yield', 'profit'] as const
+export type SegmentSort = (typeof SEGMENT_SORTS)[number]
+export type SortDirection = 'asc' | 'desc'
+
+/** Direction a column starts in when picked: labels A to Z, numbers largest first. */
+export function defaultSortDirection(by: SegmentSort): SortDirection {
+  return by === 'segment' ? 'asc' : 'desc'
+}
+
+/**
+ * Breakdown rows sorted by a column. Rows without a value (no hit rate, nothing staked) go last
+ * either way; ties fall back to more bets first, then the label. Labels compare as shown, with
+ * numbers in order ("1,50–1,79" before "10,00+").
+ */
+export function sortSegments(
+  rows: readonly BreakdownRow[],
+  by: SegmentSort,
+  direction: SortDirection,
+  { label = (row: BreakdownRow) => row.key, locale = 'pt-PT' } = {},
+): BreakdownRow[] {
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
+  const sign = direction === 'asc' ? 1 : -1
+  const byLabel = (a: BreakdownRow, b: BreakdownRow) => collator.compare(label(a), label(b))
+  return [...rows].sort((a, b) => {
+    if (by === 'segment') return sign * byLabel(a, b) || b.n - a.n
+    const [x, y] = [a[by], b[by]]
+    if (x == null || y == null) {
+      if (x != null) return -1
+      if (y != null) return 1
+    } else if (x !== y) return sign * (x - y)
+    return b.n - a.n || byLabel(a, b)
+  })
+}
+
+/** Minimum-bets choices of the segment table; 1 shows every segment. */
+export const MIN_BETS = [1, 5, 10, 30] as const
+
+/** Rows with at least `min` settled bets. */
+export function withMinBets(rows: readonly BreakdownRow[], min: number): BreakdownRow[] {
+  return rows.filter((row) => row.n >= min)
+}

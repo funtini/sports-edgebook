@@ -26,6 +26,8 @@ export type IconName =
   | 'trash'
   | 'image'
   | 'pencil'
+  | 'arrow-up'
+  | 'arrow-down'
 
 defineProps<{ name: IconName }>()
 
@@ -76,6 +78,8 @@ const PATHS: Record<IconName, string[]> = {
     'M21 15l-5-5L5 21',
   ],
   pencil: ['M12 20h9', 'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z'],
+  'arrow-up': ['M12 19V5', 'M5 12l7-7 7 7'],
+  'arrow-down': ['M12 5v14', 'M19 12l-7 7-7-7'],
   trash: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6', 'M10 11v6M14 11v6'],
 }
 </script>
