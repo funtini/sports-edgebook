@@ -90,7 +90,7 @@ Pure functions in `src/domain/slipImport.ts`, with tests.
 - **Event match**, for each leg, against the owner's events on the same day:
   - **Both teams match one event** (home and away in either order): the leg is linked to that event. Note "Ligado a um evento que já tens".
   - **Only one team matches** an event on that day: the leg asks **"Este evento já existe na app?"** and shows the slip's game next to the app's ("Na casa: Sporting CP – Rio Ave", "Na app: Sporting – Rio Ave FC"), with "Sim, é o mesmo jogo" and "Não, é outro jogo". Yes links the leg and, on save, stores the slip's spelling of the other team as an alias of the app team, so the next import links it on its own. No makes a new event. Matching on one team is on purpose: slips write names in other languages or abbreviated, and requiring both names would miss real duplicates.
-  - **No match**: a new event, with "Novo evento" on the card. New teams and leagues are created on save, reusing existing teams by the same name rule.
+  - **No match**: a new event, with "Novo evento" on the card. New teams and leagues are created on save, reusing existing teams by the same name rule, and existing leagues by name or saved alias (`league_aliases`, ignoring case).
   - Several candidate events: the question lists them, nearest kickoff first, plus "Não, é outro jogo".
   - Several events that match both teams (possible on a slip with no date) also ask, instead of linking.
   - `buildImportPlan` turns a read, the Boletim card and the owner's answers per leg into the window's plan (event state, duplicate state, unsure fields, what is missing) and the rows saving writes, in the order of [Saving](#saving). New rows refer to each other by key until they are written.

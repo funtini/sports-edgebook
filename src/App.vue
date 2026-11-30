@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import Toast from 'primevue/toast'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import LanguageFlag from '@/components/LanguageFlag.vue'
@@ -13,6 +13,9 @@ const auth = useAuthStore()
 const showNav = computed(() => auth.session !== null || !supabase)
 const { t, locale, toggleLocale } = useLocale()
 const { theme, toggleTheme } = useTheme()
+const route = useRoute()
+/** The gear shows active on Definições and on its Equipas e ligas screen. */
+const settingsActive = computed(() => route.name === 'settings' || route.name === 'data')
 
 /** The theme button names what it switches to. */
 const themeLabel = computed(() =>
@@ -86,7 +89,7 @@ const links: { to: { name: string }; key: string; icon: IconName }[] = [
             :aria-label="t('app.nav.settings')"
             :title="t('app.nav.settings')"
             class="flex size-11 items-center justify-center rounded-xl text-eb-text hover:bg-eb-surface-2"
-            exact-active-class="!bg-eb-accent-soft !text-eb-accent-text"
+            :class="settingsActive && '!bg-eb-accent-soft !text-eb-accent-text'"
           >
             <AppIcon name="settings" class="size-5" />
           </RouterLink>

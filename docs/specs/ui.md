@@ -150,7 +150,18 @@ Two tabs: **Criar** and **Guardadas** (segmented, next to the "Múltiplas" title
 - **Aparência**: Idioma (Português | English) and Tema (Claro | Escuro), segmented, applied at once and kept per device like the header toggles ("Também os trocas no cabeçalho, em qualquer ecrã.").
 - **Níveis de confiança**: read-only table with the confidence badge + label, probability and fair odd; "A edição chega com a calibração (Fase 5)."
 - **Conta**: email and "Terminar sessão" (outlined).
+- **Equipas e ligas**: a link card in the right column (under Aparência), "Junta nomes repetidos da mesma equipa ou liga e gere os nomes alternativos.", with a chevron; opens [Equipas e ligas](#equipas-e-ligas).
 - The header gear is shown active (`accent-soft` / `accent-text`) on this screen; no tab is active on phone.
+
+### Equipas e ligas
+
+`/definicoes/dados`; behaviour in [domain.md](domain.md#teams-and-leagues). The header gear stays active.
+
+- **Top**: "‹ Definições", the title, a one-line intro, and a segmented **Equipas · N | Ligas · N**.
+- **Possíveis duplicados**: a card, `amber-soft` with an `amber` border while it has suggestions (plain surface and "Não há equipas com nomes parecidos." otherwise). Each suggestion asks "Qual fica?" with the two names as option buttons (name, league for teams, events, aliases; the chosen one has an `accent` border on `accent-soft` and "✓ Fica"), then "Não são a mesma" (text) and "Juntar" (primary).
+- **List**: a search over names and aliases, then one 56px row per team or league (name; league · events · aliases), sorted by name. A tap opens its panel (`surface-2`): "Nomes alternativos" with a hint, the aliases as chips with a 44px remove button, a field + "Adicionar", and "Juntar com…".
+- **Juntar dialog** (a sheet on phone, a modal from 640px): from "Juntar com…" it first asks "Com qual?" (a search, look-alikes first); then "Qual nome fica?" with the two as option buttons (the one with more events preselected), an amber block saying what happens ("«X» deixa de existir: os seus 12 eventos passam para «Y», e «X» fica como nome alternativo.", for teams "Se o mesmo jogo ficar registado duas vezes, os dois são juntos.", and "Não dá para desfazer."), and "Cancelar" / "Juntar". After merging, a toast and the kept row opens.
+- **Phone**: one column: duplicates, then the list. **Desktop**: the list on the left, duplicates on the right (420px, sticky).
 
 ### Dashboard
 

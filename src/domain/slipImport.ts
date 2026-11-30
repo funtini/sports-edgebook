@@ -151,11 +151,18 @@ export interface ContextLeague {
   name: string
 }
 
+export interface ContextLeagueAlias {
+  league_id: string
+  alias: string
+}
+
 export interface ImportContext {
   events: readonly ContextEvent[]
   teams: readonly ContextTeam[]
   leagues: readonly ContextLeague[]
   aliases: readonly ContextAlias[]
+  /** Alternative names of leagues (Definições › Dados); none when left out. */
+  leagueAliases?: readonly ContextLeagueAlias[]
   predictions: readonly ContextPrediction[]
   anchors: ConfidenceAnchors
   /** When the import happens; the window for a slip without a date is counted from it. */
@@ -545,6 +552,8 @@ class RowsBuilder {
     const key = trimmed.toLowerCase()
     const existing = this.context.leagues.find((l) => l.name.trim().toLowerCase() === key)
     if (existing) return { id: existing.id }
+    const byAlias = this.context.leagueAliases?.find((a) => a.alias.trim().toLowerCase() === key)
+    if (byAlias) return { id: byAlias.league_id }
     const created = this.rows.leagues.find((l) => l.name.toLowerCase() === key)
     if (created) return { key: created.key }
     const league = { key: `league:${this.rows.leagues.length}`, name: trimmed }
