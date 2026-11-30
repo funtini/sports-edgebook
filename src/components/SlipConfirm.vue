@@ -38,6 +38,10 @@ const props = defineProps<{
   /** Bookmakers used before, most used first. */
   bookmakers: string[]
   unitValue: number
+  /** The slip's place in a queue of several (docs/specs/slip-import.md#several-images). */
+  position?: { n: number; total: number }
+  /** In a queue, another slip waits after this one: the save button reads "Registar e seguinte". */
+  hasNext?: boolean
 }>()
 
 const emit = defineEmits<{ cancel: []; saved: [result: ImportSaved] }>()
@@ -142,6 +146,7 @@ const missingLine = computed(() => {
 })
 
 const saveLabel = computed(() => {
+  if (props.hasNext) return t('slipImport.queue.saveNext')
   if (predictionsOnly.value) {
     // Legs that are already predictions write nothing.
     const n = plan.value.legs.filter((leg) => leg.duplicate.kind !== 'reuse').length
@@ -224,6 +229,12 @@ onBeforeUnmount(() => {
       >
         <h2 id="slip-confirm-title" class="m-0 text-lg font-bold">
           {{ t('slipImport.confirm.title') }}
+          <span
+            v-if="position"
+            class="block text-[13px] font-semibold text-eb-muted tabular-nums lg:ml-1.5 lg:inline lg:text-sm"
+            data-position
+            >{{ t('slipImport.queue.position', position) }}</span
+          >
         </h2>
         <div class="flex items-center gap-1">
           <button
@@ -438,10 +449,10 @@ onBeforeUnmount(() => {
         <div class="flex gap-2 lg:shrink-0">
           <Button
             type="button"
-            :label="t('slipImport.confirm.cancel')"
+            :label="t(position ? 'slipImport.queue.later' : 'slipImport.confirm.cancel')"
             severity="secondary"
             outlined
-            class="min-h-12 flex-1 lg:flex-none"
+            class="min-h-12 flex-1 !px-3 whitespace-nowrap lg:flex-none lg:!px-4"
             :disabled="saving"
             @click="emit('cancel')"
           />

@@ -3,7 +3,7 @@ import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
-import { fakeSupabase } from '@/stores/__tests__/fakeSupabase'
+import { fakeSupabase, has, type Query } from '@/stores/__tests__/fakeSupabase'
 import type { SlipRead } from '@/domain/slipRead'
 import SlipImportView from '../SlipImportView.vue'
 
@@ -96,6 +96,7 @@ async function choose(wrapper: VueWrapper, type = 'image/png') {
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  mocked.push.mockClear()
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -103,7 +104,9 @@ describe('SlipImportView', () => {
   it('starts on Enviar and says the image is not stored', () => {
     setup(vi.fn<Invoke>())
     const wrapper = render()
-    expect(wrapper.find('[data-drop-zone]').text()).toContain('Escolhe uma imagem do boletim')
+    expect(wrapper.find('[data-drop-zone]').text()).toContain(
+      'Escolhe uma ou mais imagens de boletins',
+    )
     expect(wrapper.text()).toContain('A imagem não é guardada.')
   })
 
@@ -174,5 +177,164 @@ describe('SlipImportView', () => {
       upgraded: false,
     })
     expect(mocked.push).toHaveBeenCalledWith({ name: 'multiples', query: { vista: 'guardadas' } })
+  })
+
+  describe('several images', () => {
+    const multipleRead: SlipRead = {
+      ...read,
+      kind: 'multiple',
+      totalOdd: 3.8,
+      legs: [
+        read.legs[0]!,
+        {
+          ...read.legs[0]!,
+          homeTeam: 'Braga',
+          awayTeam: 'Vitória',
+          rawText: 'Braga - Vitória · Mais de 2,5',
+          odd: 2,
+        },
+      ],
+    }
+    const unsureRead: SlipRead = {
+      ...read,
+      legs: [{ ...read.legs[0]!, homeTeam: 'Sporting', awayTeam: 'Rio Ave', unsure: ['odd'] }],
+    }
+
+    let queries: Query[] = []
+    function setupQueue(invoke: Mock<Invoke>) {
+      let n = 0
+      const fake = fakeSupabase((q) => {
+        if (q.table === 'user_settings') return { data: settingsRow }
+        if (has(q, 'insert') && has(q, 'single')) return { data: { id: `${q.table}-${++n}` } }
+        return { data: [] }
+      })
+      Object.assign(fake.client, { functions: { invoke } })
+      mocked.client = fake.client
+      queries = fake.queries
+    }
+
+    async function chooseMany(wrapper: VueWrapper, count: number) {
+      const input = wrapper.find('[data-gallery-input]')
+      const files = Array.from(
+        { length: count },
+        (_, i) => new File(['x'], `slip-${i}.png`, { type: 'image/png' }),
+      )
+      Object.defineProperty(input.element, 'files', { value: files, configurable: true })
+      await input.trigger('change')
+    }
+
+    const inserts = (table: string) => queries.filter((q) => q.table === table && has(q, 'insert'))
+
+    it('reads every image into a queue, each with its state', async () => {
+      const failed = { context: { json: () => Promise.resolve({ error: 'read_failed' }) } }
+      const invoke = vi
+        .fn<Invoke>()
+        .mockResolvedValueOnce({ data: read, error: null })
+        .mockResolvedValueOnce({ data: unsureRead, error: null })
+        .mockResolvedValueOnce({ data: null, error: failed })
+      setupQueue(invoke)
+      const wrapper = render()
+      expect(wrapper.find('[data-gallery-input]').attributes('multiple')).toBeDefined()
+
+      await chooseMany(wrapper, 3)
+      await flushPromises()
+      expect(invoke).toHaveBeenCalledTimes(3)
+      expect(wrapper.find('[data-slip-confirm]').exists()).toBe(false)
+      const rows = wrapper.findAll('[data-queue-item]')
+      expect(rows.map((row) => row.attributes('data-queue-item'))).toEqual([
+        'ready',
+        'ready',
+        'failed',
+      ])
+      expect(rows[0]!.text()).toContain('Sem avisos')
+      expect(rows[1]!.text()).toContain('Campos a confirmar')
+      expect(rows[2]!.text()).toContain('Não foi possível ler o boletim desta imagem.')
+      expect(wrapper.find('[data-count-line]').text()).toBe(
+        '1 sem avisos · 1 com avisos · 1 com erro',
+      )
+      expect(wrapper.find('[data-save-clean]').text()).toBe('Registar 1 sem avisos')
+
+      // Tentar outra vez reads it again; Tirar da fila drops it.
+      invoke.mockResolvedValueOnce({ data: read, error: null })
+      await rows[2]!.find('[data-retry]').trigger('click')
+      await flushPromises()
+      expect(invoke).toHaveBeenCalledTimes(4)
+      expect(wrapper.find('[data-save-clean]').text()).toBe('Registar 2 sem avisos')
+      await wrapper.findAll('[data-queue-item]')[1]!.find('[data-remove]').trigger('click')
+      expect(wrapper.findAll('[data-queue-item]')).toHaveLength(2)
+    })
+
+    it('logs the slips without warnings with only the confidences chosen', async () => {
+      const invoke = vi
+        .fn<Invoke>()
+        .mockResolvedValueOnce({ data: read, error: null })
+        .mockResolvedValueOnce({ data: multipleRead, error: null })
+      setupQueue(invoke)
+      const wrapper = render()
+      await chooseMany(wrapper, 2)
+      await flushPromises()
+
+      await wrapper.find('[data-save-clean]').trigger('click')
+      const sheet = wrapper.find('[data-quick-save]')
+      expect(sheet.findAll('[data-quick-slip]')).toHaveLength(2)
+      expect(sheet.findAll('[data-quick-leg]')).toHaveLength(3)
+      expect(sheet.find('[data-missing]').text()).toBe('Falta escolher 3 confianças')
+      expect(sheet.find('[data-save]').attributes('disabled')).toBeDefined()
+
+      const four = sheet.find('[data-confidence-all]').findAll('button')[3]!
+      await four.trigger('click')
+      expect(sheet.find('[data-missing]').text()).toBe('Tudo pronto para registar.')
+      await sheet.find('[data-save]').trigger('click')
+      await flushPromises()
+
+      const predictions = inserts('predictions')
+      expect(predictions).toHaveLength(3)
+      expect(inserts('multiples')).toHaveLength(1)
+      expect(mocked.push).toHaveBeenCalledWith({ name: 'today' })
+    })
+
+    it('reviews one by one, with "Registar e seguinte" and "Rever depois"', async () => {
+      const invoke = vi
+        .fn<Invoke>()
+        .mockResolvedValueOnce({ data: unsureRead, error: null })
+        .mockResolvedValueOnce({ data: read, error: null })
+      setupQueue(invoke)
+      const wrapper = render({ from: 'multiples' })
+      await chooseMany(wrapper, 2)
+      await flushPromises()
+
+      await wrapper.find('[data-review-one]').trigger('click')
+      await flushPromises()
+      let window = wrapper.find('[data-slip-confirm]')
+      expect(window.find('[data-position]').text()).toBe('1 de 2')
+      expect(window.find('[data-save]').text()).toBe('Registar e seguinte')
+
+      // Rever depois: back to the queue, nothing saved.
+      const later = window.findAll('button').find((b) => b.text() === 'Rever depois')!
+      await later.trigger('click')
+      expect(wrapper.find('[data-slip-confirm]').exists()).toBe(false)
+
+      await wrapper.findAll('[data-queue-item]')[0]!.find('[data-review]').trigger('click')
+      await flushPromises()
+      wrapper.findComponent({ name: 'SlipConfirm' }).vm.$emit('saved', {
+        predictions: 1,
+        multiple: false,
+        upgraded: false,
+      })
+      await flushPromises()
+      // The next slip opens on its own, its context reloaded after the save; it is the last one.
+      window = wrapper.find('[data-slip-confirm]')
+      expect(window.find('[data-position]').text()).toBe('1 de 1')
+      expect(window.find('[data-save]').text()).toBe('Registar prognóstico')
+      expect(wrapper.findAll('[data-queue-item]')[0]!.attributes('data-queue-item')).toBe('saved')
+
+      wrapper.findComponent({ name: 'SlipConfirm' }).vm.$emit('saved', {
+        predictions: 1,
+        multiple: false,
+        upgraded: false,
+      })
+      await flushPromises()
+      expect(mocked.push).toHaveBeenCalledWith({ name: 'multiples', query: {} })
+    })
   })
 })
