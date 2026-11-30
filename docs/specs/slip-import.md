@@ -9,12 +9,24 @@ Phase 4. The owner uploads a screenshot or photo of a bet slip from a bookmaker 
    - Desktop: an "Importar aposta" button next to the "Novo prognóstico" title.
    - Both open `/registo/importar`.
    - Also on Múltiplas: an "Importar aposta" button next to the title, on phone and desktop. It opens `/registo/importar?origem=multiplas`, and the import goes back to Múltiplas: "‹ Múltiplas", and after saving (Guardadas when a multiple was saved).
-2. **Enviar**: one image per import (PNG, JPEG or WebP), from a single "Escolher imagem" button (on a phone the system picker offers the camera and the gallery) or dropped on the zone. The image is shrunk in the browser to at most 1600px on its long side and re-encoded as JPEG before upload.
+2. **Enviar**: one or more images (PNG, JPEG or WebP), from a single "Escolher imagens" button (on a phone the system picker offers the camera and the gallery) or dropped on the zone. One image follows the steps below; several go through the [queue](#several-images). Each image is shrunk in the browser to at most 1600px on its long side and re-encoded as JPEG before upload.
 3. **A ler**: the image goes to the `read-slip` Edge Function (below). The screen shows the image and a progress state; on failure it says so and offers "Tentar outra vez" and "Escolher outra imagem".
 4. **Confirmar aposta**: the confirmation window (below). Nothing is written to the database before the owner presses the save button.
 5. **Saved**: back to Hoje (or Múltiplas, see Entry) with a toast ("3 prognósticos e a múltipla registados"; "3 prognósticos registados" when only the predictions were kept).
 
 The image is never stored, neither in Supabase Storage nor in the database. It lives only in the browser for the length of the import.
+
+## Several images
+
+Choosing (or dropping) two or more images opens a queue instead of a single read.
+
+- **Queue**: one row per image, in the order chosen, with the thumbnail, what was read (the game for a single, "Múltipla · 3 prognósticos" and its games for a multiple; bookmaker, stake and total odd) and a state: "Em espera", "A ler…", "Sem avisos", "Com avisos" (with the reasons), "Erro" (with the read's error) or "Registado". Over the list, the count ("5 boletins") and a line per state ("2 sem avisos · 1 com avisos · 1 a ler").
+- **Reading**: at most 3 reads run at once; the others wait. Each read counts towards the daily limit as usual. At most 20 images wait in a queue; more are left out with a note. A failed row offers "Tentar outra vez" (it reads again) and every row not saved or being read can be taken out of the queue ("Tirar da fila"). "Adicionar imagens" adds more images to the same queue.
+- **Sem avisos**: a slip that only lacks the confidences, which the owner always chooses. It has a warning when a leg's event asks a question, a required field is missing, the reading was unsure about a field (including the date), no stake was read, a leg is already one of the owner's predictions (reused, made the real bet, or already logged), or a multiple has too few legs (`src/domain/slipQueue.ts`).
+- **"Registar N sem avisos"** opens a sheet (modal on desktop) with those slips: per slip, its legs (game, the slip's text, odd), each with five confidence buttons, and for a multiple the "Guardar como" choice. "Confiança para todos" sets every leg at once; each leg can still be changed. The save button ("Registar 3 boletins") is enabled once every leg has a confidence. Slips are saved one after another, each exactly as the confirmation window would save it as read.
+- **"Rever um a um"**, or tapping a ready row, opens the confirmation window for that slip, with its place in the queue in the title ("2 de 5"). The save button reads "Registar e seguinte" while another ready slip waits, and saving opens it; "Cancelar" reads "Rever depois" and goes back to the queue, dropping the window's edits.
+- **Freshness**: every slip's matching context is reloaded before it is opened or saved when another slip was saved since it was loaded, so two slips on the same new game share one event. A "sem avisos" slip that now has a warning is not saved by the sheet and stays in the queue for review ("1 ficou para rever").
+- **End**: when every slip in the queue is saved, a toast says how many ("4 boletins registados") and the import goes back as in [Flow](#flow) (Guardadas when a multiple was saved from Múltiplas). Taking out every row goes back to Enviar.
 
 ## Reading: `read-slip` Edge Function
 

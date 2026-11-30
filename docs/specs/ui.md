@@ -111,7 +111,8 @@ With `layout="line"` the row keeps this stacked layout below 1024px; from `lg` i
 
 Route `/registo/importar`. Behaviour, matching and saving rules: [slip-import.md](slip-import.md).
 
-- **Enviar**: "‹ Registo", title "Importar aposta", a dashed drop zone ("Escolhe uma imagem do boletim · PNG, JPEG ou WebP"), one "Escolher imagem" button (on a phone the system picker offers the camera and the gallery), and the note "A imagem não é guardada."
+- **Enviar**: "‹ Registo", title "Importar aposta", a dashed drop zone ("Escolhe uma ou mais imagens de boletins · PNG, JPEG ou WebP"), one "Escolher imagens" button (multi-select; on a phone the system picker offers the camera and the gallery), and the note "A imagem não é guardada."
+- **Fila** (several images, [slip-import.md](slip-import.md#several-images)): a summary card with the count, the per-state line, "Registar N sem avisos" (primary) and "Rever um a um"; then one row per image (56px thumbnail, title, details, warnings in `amber`, a state pill: `pos-soft` for Sem avisos and Registado, `amber-soft` for Com avisos, `neg-soft` for Erro), each with 44px "Tentar outra vez" and "Tirar da fila" buttons; then a dashed "Adicionar imagens" button. "Registar sem avisos" is a sheet on phone and a modal on desktop, with "Confiança para todos" on top and one card per slip.
 - **A ler**: the image as a thumbnail and a progress line ("A ler o boletim…").
 - **Confirmar aposta**:
   - Desktop: a modal over a scrim. The image is on the left (about 420px, scrolls on its own); the right column holds the Boletim card, then one card per prediction.
